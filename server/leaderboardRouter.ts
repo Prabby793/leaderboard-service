@@ -17,10 +17,21 @@ export function createLeaderboardRouter() {
    * - Return ONLY up to `limit` rows
    */
   router.get("/scores", (req, res) => {
-    const limit = Number(req.query.limit ?? 10);
-
+    let limit = Number(req.query.limit ?? 10);
+    limit = Math.min(Math.max(limit, 1), 100);
     // TODO: replace placeholder implementation (no sorting, no limit validation)
-    const rows = listScores().slice(0, limit);
+
+    let rows = listScores().slice();
+    rows.sort((a, b) => {
+      if (a.score != b.score) {
+        return b.score - a.score;
+      } else {
+        return (
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+      }
+    });
+    rows = rows.slice(0, limit);
     res.json(rows);
   });
 
@@ -38,10 +49,30 @@ export function createLeaderboardRouter() {
    *    { id, name, score, createdAt }
    * - Add it to the store and return the created row
    */
+
   router.post("/scores", (req, res) => {
     // TODO: replace placeholder implementation
-    res.status(501).send("Not implemented. Complete TODO #2 in server/leaderboardRouter.ts");
+    let { name, score } = req.body;
+    if (name.length > 20) {
+      name = name.slice(0, 20);
+    } else if (name.length < 2) {
+      return res
+        .status(400)
+        .send("Please enter a name with at least 2 letters.");
+    }
+    if (score < 0) {
+      return res.status(400).send("Please enter a positive number");
+    } else if (score > 9999) {
+      return res.status(400).send("Please enter a number less than 10000");
+    }
+    const newRow = {
+      id: crypto.randomUUID(),
+      name: name,
+      score: score,
+      createdAt: new Date().toISOString(),
+    };
+    addScore(newRow);
+    res.send(newRow);
   });
-
   return router;
 }
